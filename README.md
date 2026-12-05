@@ -1,5 +1,7 @@
 # ProcessWire HTMX Module (`Totoglu\Htmx`)
 
+> **Documentation:** [docs.totoglu.com/htmx/](https://docs.totoglu.com/htmx/)
+
 ![ProcessWire](https://img.shields.io/badge/ProcessWire-3.0.271%2B-orange.svg)
 ![PHP](https://img.shields.io/badge/PHP-8.4%2B-777bb4.svg)
 ![HTMX](https://img.shields.io/badge/HTMX-4.x-blue.svg)
