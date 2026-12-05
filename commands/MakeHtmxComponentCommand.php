@@ -164,7 +164,8 @@ class MakeHtmxComponentCommand extends Command
 			return Command::SUCCESS;
 		}
 
-		if (!is_dir($targetDir) && !@mkdir($targetDir, 0755, true) && !is_dir($targetDir)) {
+		$files = wire()->files;
+		if (!is_dir($targetDir) && !$files->mkdir($targetDir, true) && !is_dir($targetDir)) {
 			return $this->failCommand($output, $asJson, 'DIR_CREATE_FAILED', 'Failed to create target directory inside site/.');
 		}
 
@@ -181,7 +182,7 @@ class MakeHtmxComponentCommand extends Command
 			return $this->failCommand($output, $asJson, 'INVALID_DIR', 'Invalid target directory: path must remain inside a safe site/ subdirectory (excluding assets/ and modules/).');
 		}
 
-		$content = (string) file_get_contents($stubPath);
+		$content = (string) $files->fileGetContents($stubPath);
 		$content = str_replace(
 			['{{namespace}}', '{{className}}', '{{slug}}'],
 			[$namespace, $className, $slug],
@@ -202,7 +203,7 @@ class MakeHtmxComponentCommand extends Command
 			fclose($fp);
 		}
 		if (!$writtenOk) {
-			@unlink($targetFile);
+			$files->unlink($targetFile, $sitePrefix);
 			return $this->failCommand($output, $asJson, 'WRITE_FAILED', "Failed to write scaffolded {$this->elementLabel} file.");
 		}
 

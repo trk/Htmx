@@ -11,6 +11,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Totoglu\Console\Traits\InteractWithProcessWire;
 use Totoglu\Htmx\Cache\HtmxCache;
 
+use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\error;
 use function Laravel\Prompts\info;
 use function Laravel\Prompts\table;
@@ -29,6 +30,7 @@ final class HtmxCacheClearCommand extends Command
 			->addOption('prune', 'p', InputOption::VALUE_NONE, 'Only prune stale mtime files, expired component renders, and LRU overflow')
 			->addOption('days', 'd', InputOption::VALUE_REQUIRED, 'Max age in days when pruning unused cache files', '7')
 			->addOption('stats', 's', InputOption::VALUE_NONE, 'Inspect current HtmxCache statistics without deleting files')
+			->addOption('force', 'f', InputOption::VALUE_NONE, 'Skip interactive confirmation when clearing or pruning cache files')
 			->addOption('json', null, InputOption::VALUE_NONE, 'Output structured JSON');
 	}
 
@@ -39,6 +41,7 @@ final class HtmxCacheClearCommand extends Command
 		$targetClass = (is_string($classFilter) && trim($classFilter) !== '') ? trim($classFilter) : null;
 		$pruneOnly = (bool) $input->getOption('prune');
 		$statsOnly = (bool) $input->getOption('stats');
+		$force = (bool) $input->getOption('force');
 		$days = max(0, (int) ($input->getOption('days') ?? 7));
 
 		$cache = $this->resolveCache();
@@ -57,13 +60,30 @@ final class HtmxCacheClearCommand extends Command
 		}
 
 		$config = wire()->config;
-		if ($config && !empty($config->demo)) {
+		if (!empty($config->demo)) {
 			$msg = 'Write operations are disabled in demo mode.';
 			if ($asJson) {
 				return $this->outputJsonError($output, 'DEMO_MODE', $msg);
 			}
 			error($msg);
 			return Command::FAILURE;
+		}
+
+		if (!$force) {
+			if ($asJson) {
+				return $this->outputJsonError($output, 'CONFIRMATION_REQUIRED', 'Destructive cache operation requires --force in JSON mode.');
+			}
+			if (!$this->canPrompt($input, $asJson)) {
+				error('Confirmation required. Pass --force in non-interactive mode.');
+				return Command::FAILURE;
+			}
+			$prompt = $pruneOnly
+				? "Prune stale HtmxCache files older than {$days} day(s)?"
+				: ($targetClass !== null ? "Clear HtmxCache files for {$targetClass}?" : 'Clear all compiled HtmxCache files?');
+			if (!confirm($prompt, default: false)) {
+				info('Operation cancelled.');
+				return Command::SUCCESS;
+			}
 		}
 
 		if ($pruneOnly) {
@@ -108,7 +128,7 @@ final class HtmxCacheClearCommand extends Command
 
 	private function resolveCache(): HtmxCache
 	{
-		return HtmxCache::resolve() ?? new HtmxCache();
+		return HtmxCache::resolve() ?? \ProcessWire\wire()->wire(new HtmxCache());
 	}
 
 	/**
