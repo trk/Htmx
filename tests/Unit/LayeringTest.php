@@ -260,11 +260,11 @@ final class LayeringScanner
 
 		$violations = [];
 		foreach ($files as $path => $contents) {
-			if (!str_ends_with($path, '.module.php') || str_contains($path, '/')) {
+			if ((!str_ends_with($path, '.module.php') && !str_ends_with($path, '.info.php')) || str_contains($path, '/')) {
 				continue;
 			}
 			$requires = self::parseRequires($contents);
-			$isMainModule = $path === self::MAIN_MODULE . '.module.php';
+			$isMainModule = $path === self::MAIN_MODULE . '.info.php';
 			$allowed = $isMainModule ? $allowedForMain : $allowedForCompanions;
 			foreach ($requires as $requirement) {
 				if (!in_array($requirement, $allowed, true)) {

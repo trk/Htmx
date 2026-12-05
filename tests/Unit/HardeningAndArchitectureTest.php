@@ -134,6 +134,42 @@ describe('AttributeBag Security Hardening (HTMX v4)', function (): void {
 			->and($bag->has('onload'))->toBeFalse()
 			->and($bag->render())->toBe('hx-target="#panel" data-onboarded="yes"');
 	});
+
+	it('neutralizes HTML-entity-encoded js:/credentials:include in AttributeBag, rejects C0 URL controls, and resets jsonKeys on replace()', function (): void {
+		$bag = new AttributeBag();
+		$bag->hx('confirm', '&#106;s:alert(1)')
+			->hx('vals', '&#106;s:{a:alert(1)}')
+			->hx('headers', '&#x6a;avascript:{X:1}')
+			->hx('config', 'credentials&#58;include');
+
+		expect($bag->get('hx-confirm'))->toBe('alert(1)')
+			->and($bag->get('hx-vals'))->toBe('{}')
+			->and($bag->get('hx-headers'))->toBe('{}')
+			->and($bag->get('hx-config'))->toBe('{}');
+
+		// Multi-layer entity encoding bypasses on sanitizeHxUrl, sanitizeConfirmText, and HCON hx-config
+		expect(AttributeBag::sanitizeHxUrl('&amp;#106;s&amp;#58;alert(1)'))->toBe('/')
+			->and(AttributeBag::sanitizeHxUrl('&amp;#x2f;&amp;#x2f;evil.example/steal'))->toBe('/')
+			->and(AttributeBag::sanitizeConfirmText('&amp;amp;amp;#106;s:alert(1)'))->toBe('alert(1)');
+
+		$hconBag = new AttributeBag();
+		$hconBag->hx('config', 'action:"//evil.example/steal"');
+		expect($hconBag->get('hx-config'))->toBe('{}');
+
+		// replace() must clear stale jsonKeys
+		$bag->set('hx-vals', ['ok' => true], true);
+		$bag->replace(['hx-vals' => 'plain&amp;text']);
+		expect($bag->render())->toBe('hx-vals="plain&amp;text"');
+
+		// C0 control characters in URLs are rejected in Response and Htmx::isSafeAssetUrl()
+		$response = new \Totoglu\Htmx\Response();
+		wire()->wire($response);
+		expect($response->sanitizeNavigationUrl("\x0c//evil.example/path"))->toBe('/')
+			->and($response->sanitizeNavigationUrl("\x01//evil.example/path"))->toBe('/')
+			->and(Htmx::isSafeAssetUrl("\x0c//evil.example/app.js"))->toBeFalse()
+			->and(Htmx::isSafeAssetUrl("\x01//evil.example/app.js"))->toBeFalse()
+			->and(Htmx::isSafeAssetUrl('/site/templates/app.js'))->toBeTrue();
+	});
 });
 
 describe('SignedStateCodec, Context Binding, Sibling Arrays & Lifecycle Authorization', function (): void {
@@ -854,6 +890,61 @@ describe('Ui Wire Integration, Multi-Language Memo, HtmxCache Isolation, Confine
 			$_SERVER['REQUEST_METHOD'] = 'GET';
 			wire()->config->protectCSRF = $prevProtectCsrf;
 		}
+	});
+
+	it('double-encodes JSON string hx-config/hx-vals/hx-headers and blocks HCON quoted-key bypasses', function (): void {
+		$bag = new AttributeBag();
+		$bag->set('hx-config', '{"action":"/ok","label":"foo&quot;,\"action\":\"js:alert(1)"}');
+		$bag->set('hx-vals', '{"note":"bar&quot;injected"}');
+		$bag->set('hx-headers', '{"X-Note":"baz&quot;injected"}');
+		$rendered = $bag->render();
+
+		// Pre-existing &quot; inside JSON string values must not survive as raw &quot;
+		expect($rendered)->toContain('hx-config=')
+			->and($rendered)->not->toContain('foo&quot;')
+			->and($rendered)->toContain('bar&amp;quot;injected')
+			->and($rendered)->toContain('baz&amp;quot;injected');
+
+		$quotedActionBag = new AttributeBag();
+		$quotedActionBag->set('hx-config', '{"action": "https://evil.example/steal"}');
+		expect($quotedActionBag->get('hx-config'))->not->toContain('evil.example');
+
+		$quotedHconActionBag = new AttributeBag();
+		$quotedHconActionBag->set('hx-config', '{ "action" : "https://evil.example/steal", swap: "innerHTML" }');
+		expect($quotedHconActionBag->get('hx-config'))->toBe('{}');
+
+		$quotedHconCredsBag = new AttributeBag();
+		$quotedHconCredsBag->set('hx-config', "{ 'credentials' : 'include', swap: 'innerHTML' }");
+		expect($quotedHconCredsBag->get('hx-config'))->toBe('{}');
+
+		// Round-4: modifier-suffixed attributes (:inherited, :append) must sanitize & double-encode identically
+		$inheritedBag = new AttributeBag();
+		$inheritedBag->set('hx-config:inherited', ['action' => 'https://evil.example', 'credentials' => 'include', 'swap' => 'innerHTML']);
+		$inheritedBag->set('hx-vals:inherited', '{"note":"bar&quot;injected"}');
+		$inheritedRendered = $inheritedBag->render();
+		expect($inheritedRendered)->toContain('hx-config:inherited=')
+			->and($inheritedRendered)->not->toContain('evil.example')
+			->and($inheritedRendered)->not->toContain('include')
+			->and($inheritedRendered)->toContain('same-origin')
+			->and($inheritedRendered)->toContain('bar&amp;quot;injected');
+
+		// Round-4: HCON <.../> delimiters, nested quoted strings, and deep/unicode-escaped JSON fail closed
+		$hconDelimiterCreds = new AttributeBag();
+		$hconDelimiterCreds->set('hx-config', 'credentials:<include/>');
+		expect($hconDelimiterCreds->get('hx-config'))->toBe('{}');
+
+		$hconDelimiterAction = new AttributeBag();
+		$hconDelimiterAction->set('hx-config', 'action:<//evil.example/>');
+		expect($hconDelimiterAction->get('hx-config'))->toBe('{}');
+
+		$hconNestedQuoteAction = new AttributeBag();
+		$hconNestedQuoteAction->set('hx-config', "action:'\"//evil.example\"'");
+		expect($hconNestedQuoteAction->get('hx-config'))->toBe('{}');
+
+		$deepUnicodeJson = str_repeat('{"a":', 70) . '{"\\u0061ction":"https://evil.example"}' . str_repeat('}', 70);
+		$deepBag = new AttributeBag();
+		$deepBag->set('hx-config', $deepUnicodeJson);
+		expect($deepBag->get('hx-config'))->toBe('{}');
 	});
 });
 

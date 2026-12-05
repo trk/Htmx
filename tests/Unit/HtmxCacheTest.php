@@ -1089,18 +1089,27 @@ describe('HtmxCacheClearCommand CLI', function (): void {
 			->and($json1['ok'])->toBeTrue()
 			->and($json1['data']['stats']['uiFiles'])->toBe(2);
 
-		// 2. --class=TestTitleUi --json
+		// 2. Destructive --json without --force must fail with CONFIRMATION_REQUIRED
+		$blockedOut = new BufferedOutput();
+		$blockedCode = $cmd->run(new ArrayInput(['--json' => true]), $blockedOut);
+		$blockedJson = json_decode($blockedOut->fetch(), true);
+		expect($blockedCode)->toBe(1)
+			->and($blockedJson['ok'])->toBeFalse()
+			->and($blockedJson['error']['code'])->toBe('CONFIRMATION_REQUIRED')
+			->and($this->htmxCache->stats()['uiFiles'])->toBe(2);
+
+		// 3. --class=TestTitleUi --force --json
 		$classOut = new BufferedOutput();
-		$code2 = $cmd->run(new ArrayInput(['--class' => 'TestTitleUi', '--json' => true]), $classOut);
+		$code2 = $cmd->run(new ArrayInput(['--class' => 'TestTitleUi', '--force' => true, '--json' => true]), $classOut);
 		$json2 = json_decode($classOut->fetch(), true);
 		expect($code2)->toBe(0)
 			->and($json2['ok'])->toBeTrue()
 			->and($json2['data']['removedFiles'])->toBe(1)
 			->and($json2['data']['stats']['uiFiles'])->toBe(1);
 
-		// 3. Full clear --json
+		// 4. Full clear --force --json
 		$clearOut = new BufferedOutput();
-		$code3 = $cmd->run(new ArrayInput(['--json' => true]), $clearOut);
+		$code3 = $cmd->run(new ArrayInput(['--force' => true, '--json' => true]), $clearOut);
 		$json3 = json_decode($clearOut->fetch(), true);
 		expect($code3)->toBe(0)
 			->and($json3['ok'])->toBeTrue()

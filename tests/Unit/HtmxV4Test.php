@@ -1889,8 +1889,11 @@ describe('Totoglu\Htmx\Component & Htmx::handleEndpoint (HTMX v4)', function ():
 			preg_match('/name="hx__state"\s+value="([^"]+)"/', $explicitCmp->renderStatePayload(), $em);
 			$explicitSigned = html_entity_decode($em[1] ?? '', ENT_QUOTES, 'UTF-8');
 
+			$input->post->removeAll();
+			$input->post->set('hx__state', $explicitSigned);
 			$autoCmp = new HtmxV4TestDummyComponent();
-			$autoCmp->hydrate($explicitSigned);
+			$autoCmp->fill(['id' => 'explicit-two']);
+			$autoCmp->hydrate();
 			expect($autoCmp->count)->toBe(0);
 		} finally {
 			$config->demo = $prevDemo;
