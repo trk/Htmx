@@ -87,29 +87,6 @@ class Htmx extends WireData implements Module, ConfigurableModule
 		return Component::resolveHmacSalt($this->wire()->config);
 	}
 
-	/**
-	 * @return array<string, mixed>
-	 */
-	public static function getModuleInfo(): array
-	{
-		return [
-			'title' => 'HTMX',
-			'version' => 217,
-			'summary' => 'HTMX v4 integration: native Request/Response API (HX-Request-Type, HX-Source, HX-Reselect, deferred triggers, <hx-partial>), state-aware Components, OOB swaps, Morph/TextContent swaps, and SSE/WS extensions.',
-			'href' => 'https://github.com/trk/Htmx',
-			'author' => 'Iskender TOTOGLU @trk @ukyo',
-			'requires' => [
-				'PHP>=8.4',
-				'ProcessWire>=3.0.271'
-			],
-			'installs' => [],
-			'permissions' => [],
-			'icon' => 'code',
-			'autoload' => true,
-			'singular' => true
-		];
-	}
-
 	public function __construct()
 	{
 		parent::__construct();
@@ -1239,7 +1216,12 @@ class Htmx extends WireData implements Module, ConfigurableModule
 	public static function isSafeAssetUrl(string $url, ?Config $config = null): bool
 	{
 		$trimmed = trim(str_replace(["\r", "\n", "\0"], '', $url));
-		if ($trimmed === '' || str_contains($trimmed, '\\') || str_starts_with($trimmed, '//')) {
+		if (
+			$trimmed === ''
+			|| str_contains($trimmed, '\\')
+			|| str_starts_with($trimmed, '//')
+			|| preg_match('/[\x00-\x1F\x7F]/', $trimmed) === 1
+		) {
 			return false;
 		}
 
@@ -1408,7 +1390,7 @@ class Htmx extends WireData implements Module, ConfigurableModule
 	/**
 	 * @return array<int, string>
 	 */
-	protected function getNormalizedExtensions(): array
+	public function getNormalizedExtensions(): array
 	{
 		return array_values(array_filter(
 			array_unique(array_map(
@@ -1427,196 +1409,6 @@ class Htmx extends WireData implements Module, ConfigurableModule
 		$extension = trim($extension);
 
 		return preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/', $extension) === 1 ? $extension : '';
-	}
-
-	/**
-	 * Configuration options (admin UI).
-	 */
-	public function getModuleConfigInputfields(InputfieldWrapper $inputfields): InputfieldWrapper
-	{
-		$modules = $this->wire()->modules;
-
-		$f = $modules->get('InputfieldText');
-		$f->attr('name', 'endpointUrl');
-		$f->label = $this->_('HTMX Component Endpoint URL');
-		$f->description = $this->_('The dedicated stateless path where HTMX Component POST/QUERY actions are dispatched to (e.g. `hx/req`). Must be a valid URI path.');
-		$f->value = $this->endpointUrl;
-		$f->columnWidth = 100;
-		$inputfields->add($f);
-
-		$f = $modules->get('InputfieldText');
-		$f->attr('name', 'componentsPath');
-		$f->label = $this->_('Components Directory Path');
-		$f->description = $this->_('The directory relative to your `site/` folder where HTMX components are stored. Default is `components/`. If this directory exists, classes inside it will be registered under the `Htmx\Component` namespace.');
-		$f->value = $this->componentsPath;
-		$f->columnWidth = 50;
-		$inputfields->add($f);
-
-		$f = $modules->get('InputfieldText');
-		$f->attr('name', 'uiPath');
-		$f->label = $this->_('UI Directory Path');
-		$f->description = $this->_('The directory relative to your `site/` folder where UI elements are stored. Default is `ui/`. If this directory exists, classes inside it will be registered under the `Htmx\Ui` namespace.');
-		$f->value = $this->uiPath;
-		$f->columnWidth = 50;
-		$inputfields->add($f);
-
-		$f = $modules->get('InputfieldCheckbox');
-		$f->attr('name', 'allowComponentPaths');
-		$f->label = $this->_('Allow Component Paths in File Render');
-		$f->description = $this->_('When enabled, the configured components and UI directories will be automatically added to `allowedPaths` in `$files->render()`.');
-		$f->checked = (bool) $this->allowComponentPaths;
-		$f->columnWidth = 100;
-		$inputfields->add($f);
-
-		$f = $modules->get('InputfieldCheckbox');
-		$f->attr('name', 'loadFrontendAssets');
-		$f->label = $this->_('Load Frontend Assets');
-		$f->description = $this->_('Check to inject HTMX scripts into `<head>` dynamically on frontend pages.');
-		$f->checked = (bool) $this->loadFrontendAssets;
-		$f->columnWidth = 50;
-		$inputfields->add($f);
-
-		$f = $modules->get('InputfieldCheckbox');
-		$f->attr('name', 'loadHyperscript');
-		$f->label = $this->_('Load _hyperscript');
-		$f->description = $this->_('Check to inject the `_hyperscript` library alongside HTMX on frontend pages (Always active in Admin).');
-		$f->checked = (bool) $this->loadHyperscript;
-		$f->columnWidth = 50;
-		$inputfields->add($f);
-
-		$f = $modules->get('InputfieldCheckbox');
-		$f->attr('name', 'autoFlashMessages');
-		$f->label = $this->_('Auto Flash Messages to HTMX');
-		$f->description = $this->_('When enabled, ProcessWire notices will be transformed into deferred `pw-messages` HTMX client events (dispatched after swap).');
-		$f->checked = (bool) $this->autoFlashMessages;
-		$f->columnWidth = 50;
-		$inputfields->add($f);
-
-		$f = $modules->get('InputfieldCheckbox');
-		$f->attr('name', 'autoExtractTargets');
-		$f->label = $this->_('Auto Target Extraction (Partial Rendering)');
-		$f->description = $this->_('When enabled, the module will try to auto-extract the HTML matching `HX-Target` from the final full page render if it is a standard HTMX request.');
-		$f->checked = (bool) $this->autoExtractTargets;
-		$f->columnWidth = 50;
-		$inputfields->add($f);
-
-		$f = $modules->get('InputfieldCheckbox');
-		$f->attr('name', 'tracySupport');
-		$f->label = $this->_('Tracy Debug Bar Support (Debug Only)');
-		$f->description = $this->_('When enabled and ProcessWire debug mode is on, adds an HTMX Tracy panel and emits debug response headers.');
-		$f->checked = (bool) $this->tracySupport;
-		$f->columnWidth = 100;
-		$inputfields->add($f);
-
-		$f = $modules->get('InputfieldCheckboxes');
-		$f->attr('name', 'extensions');
-		$f->label = $this->_('Enable HTMX v4 Extensions');
-		$f->description = $this->_('Check which HTMX v4 extensions you want injected locally. Only extensions currently bundled with this module are listed.');
-
-		$extDir = rtrim((string) $this->wire()->config->paths->$this, '/') . '/resources/htmx/ext/';
-		$extLabels = [
-			'hx-ws'                => $this->_('WebSockets — Bi-directional server communication.'),
-			'hx-sse'               => $this->_('Server-Sent Events — Uni-directional streams.'),
-			'hx-head'              => $this->_('Head Merge — Merge <head> tags during swaps.'),
-			'hx-preload'           => $this->_('Preload — Background link preloading.'),
-			'hx-targets'           => $this->_('Response Targets — Swap to multiple targets at once.'),
-			'hx-prompt'            => $this->_('Prompt — Interactive prompt dialog support.'),
-			'hx-csp'               => $this->_('CSP — Nonce-based Content Security Policy support.'),
-			'hx-alpine-compat'     => $this->_('Alpine Compat — Alpine.js interop helper.'),
-			'hx-multipart'         => $this->_('Multipart — Robust file upload encoding helper.'),
-			'hx-history-cache'     => $this->_('History Cache — Aggressive bfcache-style history restore.'),
-			'hx-live'              => $this->_('Live — Declarative live region/polling helpers.'),
-			'hx-browser-indicator' => $this->_('Browser Indicator — Native favicon/title busy indicators.'),
-			'hx-download'          => $this->_('Download — Trigger file downloads from responses.'),
-			'hx-pending'           => $this->_('Pending — Declarative busy-state class management.'),
-			'hx-ptag'              => $this->_('P-Tag — Wrap inline text nodes in paragraphs.'),
-			'hx-upsert'            => $this->_('Upsert — Insert OR update rows by selector.'),
-		];
-
-		$availableExts = [];
-		if (is_dir($extDir)) {
-			foreach (glob($extDir . '*.js') ?: [] as $file) {
-				$base = basename($file, '.js');
-				if (str_ends_with($base, '.min') || str_ends_with($base, '.map')) {
-					continue;
-				}
-				$availableExts[$base] = true;
-			}
-			foreach (glob($extDir . '*.min.js') ?: [] as $file) {
-				$base = basename($file, '.min.js');
-				$availableExts[$base] = true;
-			}
-		}
-		ksort($availableExts);
-
-		foreach (array_keys($availableExts) as $ext) {
-			$label = $extLabels[$ext] ?? ucfirst(str_replace(['hx-', '-'], ['', ' '], $ext));
-			$f->addOption($ext, "{$ext} — {$label}");
-		}
-
-		$f->attr('value', $this->getNormalizedExtensions());
-		$inputfields->add($f);
-
-		$user = $this->wire()->user;
-		if (
-			isset($this->request)
-			&& !$this->request->isDemoMode()
-			&& $this->request->isPost()
-			&& $user instanceof User
-			&& $user->isSuperuser()
-			&& $this->request->validateCsrf(false)
-		) {
-			$cacheAction = $this->request->post('_htmx_cache_action', ['clear', 'prune'], '');
-			if ($cacheAction === 'clear') {
-				$removed = $this->cache->clear();
-				$this->message(sprintf($this->_('HtmxCache cleared (%d compiled cache files removed).'), $removed));
-			} elseif ($cacheAction === 'prune') {
-				$pruned = $this->cache->prune();
-				$this->message(sprintf($this->_('HtmxCache pruned (%d stale cache files removed).'), $pruned));
-			}
-		}
-
-		$cacheFs = $modules->get('InputfieldFieldset');
-		$cacheFs->label = $this->_('HtmxCache — UI & Component Compilation Cache');
-		$cacheFs->icon = 'bolt';
-
-		$f = $modules->get('InputfieldCheckbox');
-		$f->attr('name', 'cacheEnabled');
-		$f->label = $this->_('Enable HtmxCache Compilation');
-		$f->description = $this->_('Compiles UI element shapes, zone layouts, and Component reflection schemas into OPcache-backed PHP files under `site/assets/cache/Htmx/`.');
-		$f->checked = (bool) $this->cacheEnabled;
-		$f->columnWidth = 50;
-		$cacheFs->add($f);
-
-		$f = $modules->get('InputfieldInteger');
-		$f->attr('name', 'cacheMaxShapesPerClass');
-		$f->label = $this->_('Max Compiled Shapes per UI Class (LRU Cap)');
-		$f->description = $this->_('Maximum number of compiled `.php` shape variants retained per UI class before older unused shapes are automatically evicted.');
-		$f->value = max(4, (int) ($this->cacheMaxShapesPerClass ?: 64));
-		$f->columnWidth = 50;
-		$cacheFs->add($f);
-
-		$stats = $this->cache->stats();
-		$kb = number_format($stats['totalBytes'] / 1024, 2);
-		$f = $modules->get('InputfieldRadios');
-		$f->attr('name', '_htmx_cache_action');
-		$f->label = $this->_('Cache Maintenance');
-		$f->description = sprintf(
-			$this->_('Active cache directory: `%1$s` — UI shape files: %2$d, Component cache files: %3$d, Total size: %4$s KB.'),
-			$stats['path'],
-			$stats['uiFiles'],
-			$stats['componentFiles'],
-			$kb
-		);
-		$f->addOption('', $this->_('No action'));
-		$f->addOption('prune', $this->_('Prune stale cache files'));
-		$f->addOption('clear', $this->_('Clear all compiled cache files'));
-		$f->attr('value', '');
-		$cacheFs->add($f);
-
-		$inputfields->add($cacheFs);
-
-		return $inputfields;
 	}
 
 	/**

@@ -5,6 +5,7 @@ parameters:
 		- tests/phpstan-bootstrap.php
 	paths:
 		- Htmx.module.php
+		- HtmxConfig.php
 		- src
 		- commands
 	treatPhpDocTypesAsCertain: false
