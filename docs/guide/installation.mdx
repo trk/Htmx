@@ -1,0 +1,81 @@
+---
+title: Installation & Requirements
+description: Install trk/processwire-htmx, verify userAuthSalt requirements, and configure all 12 module settings.
+---
+
+import { Steps, Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import NextSteps from '../../../components/NextSteps.astro';
+
+## System Requirements
+
+- **PHP:** `8.2` or higher
+- **ProcessWire:** `3.0.210` or higher
+- **First-Party Module Dependencies:** None (`Htmx` is a standalone module)
+- **Security Prerequisite:** `$config->userAuthSalt` in `site/config.php` must be at least 16 characters long (required by `SignedStateCodec` HKDF-SHA256 signing)
+- **Optional CLI Integration:** `trk/processwire-console` for `make:htmx:component`, `make:htmx:ui`, and `htmx:cache:clear`
+
+## Installing the Module
+
+<Tabs>
+  <TabItem label="Composer (Recommended)">
+    <Steps>
+    1. Require the package from your project root:
+
+       ```bash
+       composer require trk/processwire-htmx
+       ```
+
+    2. Refresh and install `Htmx`:
+
+       ```bash
+       php vendor/bin/wire module:refresh
+       php vendor/bin/wire module:install Htmx
+       ```
+    </Steps>
+  </TabItem>
+  <TabItem label="ProcessWire Admin (Modules -> New)">
+    <Steps>
+    1. Log in as a superuser and navigate to **Modules -> New**.
+    2. Use **Add Module from Directory** (enter `Htmx`), **Add Module from URL**, or **Add Module from Upload** (ZIP archive).
+    3. Click **Modules -> Refresh**, locate `Htmx` under the **Site** tab, and click **Install**.
+    </Steps>
+  </TabItem>
+  <TabItem label="Manual Upload (site/modules/)">
+    <Steps>
+    1. Download and extract the release archive into `site/modules/Htmx/`.
+    2. Open **Modules -> Refresh** in the ProcessWire admin (or run `php vendor/bin/wire module:refresh`).
+    3. Click **Install** next to `Htmx` under **Modules -> Site**.
+    </Steps>
+  </TabItem>
+</Tabs>
+
+Once installed, `Htmx` registers `$this->wire()->htmx` and `$this->wire()->htmxCache` automatically. Configure module settings at **Modules -> Configure -> Htmx** as needed.
+
+## All 12 Module Configuration Properties
+
+| Property | Default | Description |
+| --- | --- | --- |
+| `endpointUrl` | `'/hx/req'` | Unified URL path handled by `Htmx::handleEndpoint()` for stateful component requests. |
+| `componentsPath` | `'components/'` | Directory relative to `site/templates/` scanned or resolved for `Component` classes and views. |
+| `uiPath` | `'ui/'` | Directory relative to `site/templates/` for stateless `Ui` classes and templates. |
+| `allowComponentPaths` | `false` | Allows dynamic class path resolution from `componentsPath` when `true`. Keep `false` in production and register components explicitly with `registerComponent()`. |
+| `loadFrontendAssets` | `true` | Automatically injects the bundled HTMX 4 client script on frontend pages. |
+| `loadHyperscript` | `false` | Automatically injects the bundled Hyperscript runtime alongside HTMX 4. |
+| `autoFlashMessages` | `true` | Automatically attaches ProcessWire session notices to HTMX responses. |
+| `autoExtractTargets` | `false` | Extracts only the requested `HX-Target` element when intercepting full-page renders. |
+| `tracySupport` | `true` | Enables `HtmxTracyPanel` and diagnostic `X-PW-HTMX-*` headers when TracyDebugger is active in debug mode. |
+| `cacheEnabled` | `true` | Enables `HtmxCache` shape compilation, component schema caching, and render caching under `site/assets/cache/Htmx/`. |
+| `cacheMaxShapesPerClass` | `64` | Maximum distinct compiled UI shapes cached per `Ui` class before eviction. |
+| `extensions` | `[]` | Array of bundled HTMX 4 extension names to load globally (out of 16 available extensions). |
+
+<Aside type="caution" title="Keep allowComponentPaths Disabled in Production">
+  Leaving `allowComponentPaths` at its default `false` enforces an explicit allowlist via `$htmx->registerComponent(...)`, preventing callers from probing arbitrary class paths under `site/templates/components/`.
+</Aside>
+
+
+<NextSteps
+  items={[
+    { title: '5-Minute Quickstart', href: '/htmx/quickstart/', description: 'Register your first Component and stateless Ui and test a live filter swap.' },
+    { title: 'Permissions & Security', href: '/htmx/permissions-and-security/', description: 'Review HKDF state signing, CSRF enforcement, and AttributeBag XSS guards.' },
+  ]}
+/>

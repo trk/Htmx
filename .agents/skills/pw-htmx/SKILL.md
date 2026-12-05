@@ -148,15 +148,14 @@ class ArticleBookmark extends Component
 
 	public function render(): string
 	{
-		$id = 'hxc_' . htmlspecialchars($this->id(), ENT_QUOTES, 'UTF-8');
-		$url = htmlspecialchars($this->requestUrl(), ENT_QUOTES, 'UTF-8');
+		$sanitizer = $this->wire()->sanitizer;
+		$id = 'hxc_' . $sanitizer->entities($this->id());
+		$url = $sanitizer->entities($this->requestUrl());
 		$title = $this->article instanceof Page
-			? $this->wire()->sanitizer->entities((string) $this->article->title)
+			? $sanitizer->entities((string) $this->article->title)
 			: '';
-		$queryVals = htmlspecialchars(
-			(string) json_encode(['__htmx_action' => 'querySummary'], JSON_UNESCAPED_SLASHES),
-			ENT_QUOTES,
-			'UTF-8'
+		$queryVals = $sanitizer->entities(
+			(string) json_encode(['__htmx_action' => 'querySummary'], JSON_UNESCAPED_SLASHES)
 		);
 
 		return "
@@ -335,7 +334,7 @@ When initializing JS widgets (such as UIkit modals or accordions) inside swapped
 
 - `php vendor/bin/wire make:htmx:component MyComponent [--dir=components] [--dry-run] [--json]`
 - `php vendor/bin/wire make:htmx:ui MyCard [--dir=ui] [--dry-run] [--json]`
-- `php vendor/bin/wire htmx:cache:clear [--stats] [--prune] [--days=7] [--class=MyCard] [--json]`
+- `php vendor/bin/wire htmx:cache:clear [--stats] [--prune] [--days=7] [--class=MyCard] [--force] [--json]`
 
 ---
 

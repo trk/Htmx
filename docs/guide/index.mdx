@@ -1,0 +1,47 @@
+---
+title: Htmx for ProcessWire
+description: Server-driven HTMX 4 hypermedia framework for ProcessWire 3 with shape-compiled stateless Ui primitives, HKDF-signed stateful Components, multi-target partials, 16 bundled extensions, and HtmxCache.
+---
+
+import { Card, CardGrid, Aside } from '@astrojs/starlight/components';
+import NextSteps from '../../../components/NextSteps.astro';
+
+**Htmx** (`trk/processwire-htmx`) is the standalone HTMX 4 hypermedia framework for ProcessWire 3. Build interactive search filters, live pagination, inline editors, and multi-target HTML updates directly in PHP with zero frontend bundler required.
+
+## What You Can Build With Htmx
+
+<CardGrid>
+  <Card title="Shape-Compiled Stateless Ui" icon="puzzle">
+    Author reusable `Ui` primitives with named Zones, Slots, Value Gates, and XSS-safe `AttributeBag` rendering compiled once per layout shape into `HtmxCache` (`site/assets/cache/Htmx/`).
+  </Card>
+  <Card title="HKDF-Signed Stateful Components" icon="approve-check">
+    Build server-driven `Component` classes whose `hx__state` payloads are authenticated via HKDF-SHA256, bound to user, session, endpoint, page, and admin context, and guarded by CSRF + `authorizeAction()`.
+  </Card>
+  <Card title="HTMX 4 Request, Response & Partials" icon="rocket">
+    Inspect `HX-*` headers with `$htmx->request`, emit `HX-Redirect`, `HX-Trigger`, `HX-Reswap`, HTTP `286` `stopPolling()`, and multi-target `<hx-partial>` responses with `$htmx->response` and `$htmx->fragment`.
+  </Card>
+  <Card title="16 Bundled Extensions & Tracy Panel" icon="setting">
+    Load any of 16 bundled HTMX 4 extensions (`hx-ws`, `hx-sse`, `hx-preload`, `hx-head`, `hx-csp`, and more) plus optional Hyperscript and `HtmxTracyPanel` diagnostics on demand.
+  </Card>
+</CardGrid>
+
+## Requirements at a Glance
+
+| Requirement | Minimum Version | Notes |
+| --- | --- | --- |
+| PHP | `8.2+` | Uses strict types, HKDF-SHA256 (`hash_hkdf`), and PHP 8 attributes/reflection. |
+| ProcessWire | `3.0.210+` | Standalone module with zero first-party module dependencies; exposes `$this->wire()->htmx` and `$this->wire()->htmxCache`. |
+| `userAuthSalt` | `>= 16` characters | Required in `site/config.php` for `SignedStateCodec` HKDF state signing. |
+| CLI Tooling | `processwire-console` (optional) | Unlocks `make:htmx:component`, `make:htmx:ui`, and `htmx:cache:clear`. |
+
+<Aside type="tip" title="Real-World Example Pack Included">
+  Every `Ui` card, stateful `Component` filter, and template snippet in this guide follows the **Aegean Voyages** (`aegeanvoyages.example`) charter fleet examples in `site/modules/Htmx/examples/real-world/`.
+</Aside>
+
+<NextSteps
+  items={[
+    { title: 'Why Htmx?', href: '/htmx/why-htmx/', description: 'Compare Htmx against raw HTMX script tags and full client-side SPAs.' },
+    { title: 'Core Concepts', href: '/htmx/core-concepts/', description: 'Understand Stateless Ui vs. Stateful Components, shape compilation, and signed state.' },
+    { title: '5-Minute Quickstart', href: '/htmx/quickstart/', description: 'Build a live Aegean yacht filter Component and stateless YachtCard Ui in five minutes.' },
+  ]}
+/>

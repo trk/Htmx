@@ -166,7 +166,7 @@ State payloads (`hx__state`) are signed and verified by `Totoglu\Htmx\State\Sign
 | Method | Signature | Return | Description |
 |---|---|---|---|
 | `addPartial` | `$fragment->addPartial(string $target, string $html, string $swap = 'outerMorph', ?string $select = null)` | `self` | Queue an HTMX v4 `<hx-partial>` element (`$swap` validated via `isValidSwapStyle()`). |
-| `isValidSwapStyle` | `$fragment->isValidSwapStyle(string $swapStyle)` | `bool` | Validate a swap style against the HTMX v4 whitelist (`innerMorph`, `outerMorph`, `outerSync`, `innerHTML`, `outerHTML`, `textContent`, `delete`, `before`, `after`, `prepend`, `append`, `beforebegin`, `afterbegin`, `beforeend`, `afterend`, `none`). |
+| `isValidSwapStyle` | `$fragment->isValidSwapStyle(string $swapStyle)` | `bool` | Validate a swap style against the HTMX v4 whitelist (`innerMorph`, `outerMorph`, `outerSync`, `innerHTML`, `outerHTML`, `textContent`, `delete`, `before`, `after`, `prepend`, `append`, `beforebegin`, `afterbegin`, `beforeend`, `afterend`, `none`, `true`). |
 | `renderPartials` | `$fragment->renderPartials(string $mainHtml = '')` | `string` | Concatenate `$mainHtml` with all queued `<hx-partial>` elements (escaping nested closing `</hx-*` tags). |
 | `renderFile` | `$fragment->renderFile(string $filename, array $vars = [], array $options = [])` | `string` | Render a confined PHP template inside `$config->paths->templates` or `$htmx->allowedComponentPaths` via `ConfinedViewRenderer`. |
 | `count` / `clear` | `$fragment->count()` / `$fragment->clear()` | `int` / `self` | Count or clear queued `<hx-partial>` elements. |
@@ -177,4 +177,4 @@ State payloads (`hx__state`) are signed and verified by `Totoglu\Htmx\State\Sign
 
 - `php vendor/bin/wire make:htmx:component <Name> [--dir=components] [--dry-run] [--json]`
 - `php vendor/bin/wire make:htmx:ui <Name> [--dir=ui] [--dry-run] [--json]`
-- `php vendor/bin/wire htmx:cache:clear [--stats] [--prune] [--days=7] [--class=Card] [--json]`
+- `php vendor/bin/wire htmx:cache:clear [--stats] [--prune] [--days=7] [--class=Card] [--force] [--json]`

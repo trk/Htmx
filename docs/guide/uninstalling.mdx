@@ -1,0 +1,74 @@
+---
+title: Upgrading & Uninstalling
+description: Upgrade trk/processwire-htmx safely, clear compiled UI shape caches, and understand what uninstalling cleans up.
+---
+
+import { Steps, Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import NextSteps from '../../../components/NextSteps.astro';
+
+`Htmx` creates zero database tables, zero custom templates or fields, and zero custom ProcessWire permissions. Its only persistent artifacts are compiled shape and render cache files inside `site/assets/cache/Htmx/`.
+
+## Upgrading Htmx
+
+Always take a database backup (`php vendor/bin/wire db:backup`) before upgrading in production.
+
+<Tabs>
+  <TabItem label="Composer (Recommended)">
+    <Steps>
+    1. Update the package and refresh modules so ProcessWire runs `___upgrade()` automatically:
+
+       ```bash
+       composer update trk/processwire-htmx
+       php vendor/bin/wire module:refresh
+       ```
+    </Steps>
+  </TabItem>
+  <TabItem label="ProcessWire Admin">
+    <Steps>
+    1. Open **Setup -> Upgrades** (with `ProcessWireUpgrade`) or navigate to **Modules -> New** and use **Add Module from Directory** (`Htmx`), **Add Module from URL**, or **Add Module from Upload** (ZIP archive) to replace the module files.
+    2. Click **Modules -> Refresh** so ProcessWire detects the new version and executes `___upgrade()` automatically.
+    </Steps>
+  </TabItem>
+  <TabItem label="Manual Upload (site/modules/)">
+    <Steps>
+    1. Replace `site/modules/Htmx/` with the new release directory.
+    2. Open **Modules -> Refresh** in the ProcessWire Admin (or run `php vendor/bin/wire module:refresh`) so `___upgrade()` executes cleanly.
+    </Steps>
+  </TabItem>
+</Tabs>
+## Uninstalling Htmx
+
+<Steps>
+1. **Remove `$htmx` / `$htmxCache` references** from `site/ready.php`, `site/templates/`, and any custom `Ui` or `Component` classes you no longer need.
+
+2. **Uninstall the module** from **Modules -> Site -> Htmx -> Uninstall** or via CLI:
+
+   ```bash
+   php vendor/bin/wire module:uninstall Htmx
+   ```
+
+3. **Remove the Composer package (optional):**
+
+   ```bash
+   composer remove trk/processwire-htmx
+   ```
+</Steps>
+
+## What `___uninstall()` Cleans Up Automatically
+
+When `Htmx::___uninstall()` runs, it automatically:
+
+- Calls `$this->wire()->htmxCache->clear()` to purge all compiled UI shapes, component schemas, and render caches.
+- Removes `site/assets/cache/Htmx/` and any legacy `site/assets/cache/HtmxCache/` directory from disk.
+- Leaves your custom `site/templates/components/` and `site/templates/ui/` source files untouched so no project code is lost.
+
+<Aside type="note" title="Zero Database Footprint">
+  Because `Htmx` does not create custom SQL tables, templates, or fields, uninstalling never alters your ProcessWire database schema.
+</Aside>
+
+<NextSteps
+  items={[
+    { title: 'Introduction', href: '/htmx/', description: 'Return to the Htmx overview.' },
+    { title: 'PHP API, Hooks & CLI', href: '/htmx/api-hooks-and-cli/', description: 'Review htmx:cache:clear and all CLI commands.' },
+  ]}
+/>

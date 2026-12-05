@@ -1,0 +1,67 @@
+---
+title: Permissions & Security
+description: Understand Htmx's HKDF-SHA256 state signing, CSRF enforcement, component authorization, AttributeBag XSS blocking, and confined view rendering.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import NextSteps from '../../../components/NextSteps.astro';
+
+`Htmx` is a standalone runtime framework with zero custom ProcessWire RBAC permissions of its own. Instead, it enforces defense-in-depth at every hypermedia trust boundary and lets your `Component` classes enforce ProcessWire's native `$user->isLoggedin()`, `$user->hasPermission()`, and `$page->editable()` checks.
+
+## 1. HKDF-SHA256 Signed Component State (`SignedStateCodec`)
+
+Every stateful `Component` encodes its serialized properties into an authenticated `hx__state` payload:
+
+- **Key Derivation:** Derives a domain-separated key via `hash_hkdf('sha256', $config->userAuthSalt, 32, 'totoglu-htmx:component-state:v1')`. Throws an exception if `userAuthSalt` is shorter than 16 characters.
+- **5-Claim Context Binding:** Every signed payload binds `__uid` (user ID), `__sid` (session binding), `__ep` (normalized endpoint path), `__pid` (page ID), and `__adm` (admin vs. frontend flag).
+- **Tamper & Replay Protection:** Modifying any property, replaying a payload from another user or page, or submitting an expired/corrupted signature fails verification before `hydrate()` executes.
+
+## 2. Automatic CSRF & Action Verb Enforcement
+
+| Action Type | Allowed HTTP Methods | CSRF Validation | Intended Use |
+| --- | --- | --- | --- |
+| Mutating Action (e.g., `saveBooking()`, `deleteItem()`) | `POST`, `PUT`, `PATCH`, `DELETE` | Automatic via `$session->CSRF->validate()` | Creating, updating, or deleting pages/entries/state |
+| Read-Only Query Action (`query*`, e.g., `queryFilter()`) | `GET`, `QUERY` | Not required (must be side-effect free) | Search filters, sorting, pagination, live previews |
+
+Always keep `query*` methods strictly read-only. Never mutate pages, entries, or user sessions inside a `query*` method.
+
+## 3. Component Authorization (`authorize()` & `authorizeAction()`)
+
+Override `authorize()` for component-wide access control and `authorizeAction(string $action)` for per-action permission checks:
+
+```php
+protected function authorize(): bool
+{
+	return $this->wire()->user->isLoggedin();
+}
+
+protected function authorizeAction(string $action): bool
+{
+	if ($action === 'deleteDraft') {
+		return $this->wire()->user->hasPermission('charter-manage');
+	}
+
+	return true;
+}
+```
+
+## 4. Explicit Component Allowlisting
+
+Keep `allowComponentPaths` set to `false` (default) in production and register every callable component explicitly in `site/ready.php` via `$htmx->registerComponent('charter-filter', CharterFilterComponent::class)`. Unregistered classes cannot be invoked over `/hx/req`.
+
+## 5. XSS-Safe `AttributeBag` & Confined Views
+
+- **`AttributeBag`:** Automatically HTML-escapes attribute values and strips/blocks inline JavaScript event handlers (`on*`, `hx-on*`, `data-hx-on*`) from untrusted attribute merges.
+- **`ConfinedViewRenderer`:** Restricts `Component::setView()` paths strictly to the configured `componentsPath` directory, rejecting `..` traversal and symlinks outside the root.
+- **Asset URL Validation:** `Htmx::isSafeAssetUrl()` validates extension and script URLs before injecting `<script>` tags, and `enforceDemoModeGuard()` blocks unsafe mutations in demo mode.
+
+<Aside type="caution" title="Sanitize Selector Values Inside Components">
+  Even though `hx__state` is tamper-proof, incoming form inputs (`$input->get`, `$input->post`) are always untrusted. Always sanitize with `$sanitizer->selectorValue()` before building `$pages->find()` selectors.
+</Aside>
+
+<NextSteps
+  items={[
+    { title: 'Stateful Components & Actions', href: '/htmx/stateful-components-and-actions/', description: 'Implement full CRUD actions, validation errors, and render caching.' },
+    { title: 'Upgrading & Uninstalling', href: '/htmx/uninstalling/', description: 'Cleanly upgrade Htmx or remove its cache directories on uninstall.' },
+  ]}
+/>

@@ -1,0 +1,41 @@
+{
+  "slug": "htmx",
+  "title": "Htmx",
+  "version": "2.1.7",
+  "icon": "puzzle",
+  "qualityGate": "v2",
+  "sidebar": [
+    {
+      "label": "Overview",
+      "items": [
+        { "label": "Introduction", "slug": "htmx" },
+        { "label": "Why Htmx?", "slug": "htmx/why-htmx" },
+        { "label": "Core Concepts", "slug": "htmx/core-concepts" }
+      ]
+    },
+    {
+      "label": "Get Started",
+      "items": [
+        { "label": "Installation & Requirements", "slug": "htmx/installation" },
+        { "label": "5-Minute Quickstart", "slug": "htmx/quickstart" },
+        { "label": "Permissions & Security", "slug": "htmx/permissions-and-security" },
+        { "label": "Upgrading & Uninstalling", "slug": "htmx/uninstalling" }
+      ]
+    },
+    {
+      "label": "Using Htmx",
+      "items": [
+        { "label": "Stateless Ui, Zones & Cache", "slug": "htmx/stateless-ui-zones-and-cache" },
+        { "label": "Stateful Components & Actions", "slug": "htmx/stateful-components-and-actions" },
+        { "label": "Request, Response & Partials", "slug": "htmx/request-response-and-partials" },
+        { "label": "Extensions, Hyperscript & Debug", "slug": "htmx/extensions-hyperscript-and-debug" }
+      ]
+    },
+    {
+      "label": "Developers & Operations",
+      "items": [
+        { "label": "PHP API, Hooks & CLI", "slug": "htmx/api-hooks-and-cli" }
+      ]
+    }
+  ]
+}

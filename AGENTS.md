@@ -9,7 +9,7 @@ description: "Use when modifying or extending Totoglu\\Htmx (ProcessWire\\Htmx) 
 - **Public method signatures, configuration properties, and CLI options:** read [`API.md`](API.md).
 - **Domain vocabulary (`Ui`, `Zone`, `Value Gate`, `HtmxCache`, `Shape`, `State Payload`):** read [`GLOSSARY.md`](GLOSSARY.md).
 - **Consumer implementation workflow, `Component` / `Ui` recipes, and HTMX v4 syntax rules:** read [`.agents/skills/pw-htmx/SKILL.md`](.agents/skills/pw-htmx/SKILL.md) and [`.agents/skills/pw-htmx/references/htmx4-reference.md`](.agents/skills/pw-htmx/references/htmx4-reference.md).
-- **Two-tier compilation and zone architecture ADR:** read [`docs/adr/0001-blaze-two-tier-compilation-and-zone-architecture.md`](docs/adr/0001-blaze-two-tier-compilation-and-zone-architecture.md).
+- **Two-tier compilation and zone architecture ADR:** read [`docs/adr/0001-two-tier-compilation-and-zone-architecture.md`](docs/adr/0001-two-tier-compilation-and-zone-architecture.md).
 
 ## Internal Module Architecture (`site/modules/Htmx/`)
 
@@ -47,4 +47,3 @@ description: "Use when modifying or extending Totoglu\\Htmx (ProcessWire\\Htmx) 
      2. `php vendor/bin/wire boost:validate --module=Htmx --strict --json`
      3. `./vendor/bin/phpstan analyse -c site/modules/Htmx/phpstan.neon --no-progress --memory-limit=1G`
      4. `php vendor/bin/wire test site/modules/Htmx/tests --json`
-     5. `php vendor/bin/wire test:e2e --module=Htmx --json`

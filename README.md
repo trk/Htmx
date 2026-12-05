@@ -84,10 +84,11 @@ class LikeButton extends Component
 
 	public function render(): string
 	{
-		$id = 'like-' . htmlspecialchars($this->id(), ENT_QUOTES, 'UTF-8');
-		$url = htmlspecialchars($this->requestUrl(), ENT_QUOTES, 'UTF-8');
+		$sanitizer = $this->wire()->sanitizer;
+		$id = 'like-' . $sanitizer->entities($this->id());
+		$url = $sanitizer->entities($this->requestUrl());
 		$title = $this->post instanceof Page
-			? $this->wire()->sanitizer->entities((string) $this->post->title)
+			? $sanitizer->entities((string) $this->post->title)
 			: '';
 
 		return "
@@ -122,7 +123,7 @@ namespace ProcessWire;
 
 /** @var Page $page */
 /** @var Htmx $htmx */
-$htmx = $this->wire()->htmx;
+$htmx = wire()->htmx;
 
 echo $htmx->renderComponent(\Htmx\Component\LikeButton::class, [
 	'post' => $page,
@@ -297,8 +298,8 @@ php vendor/bin/wire make:htmx:ui Cards/StatCard
 
 # Inspect, prune, or clear compiled HtmxCache files
 php vendor/bin/wire htmx:cache:clear --stats --json
-php vendor/bin/wire htmx:cache:clear --prune --days=7 --json
-php vendor/bin/wire htmx:cache:clear --class=StatCard --json
+php vendor/bin/wire htmx:cache:clear --prune --days=7 --force --json
+php vendor/bin/wire htmx:cache:clear --class=StatCard --force --json
 ```
 
 ---
@@ -344,7 +345,6 @@ When debug mode and Tracy are active, HTMX responses include `X-PW-HTMX-*` corre
 php vendor/bin/wire boost:validate --module=Htmx --strict --json
 ./vendor/bin/phpstan analyse -c site/modules/Htmx/phpstan.neon --no-progress --memory-limit=1G
 php vendor/bin/wire test site/modules/Htmx/tests --json
-php vendor/bin/wire test:e2e --module=Htmx --json
 ```
 
 See [`API.md`](API.md) for the complete public API reference and [`AGENTS.md`](AGENTS.md) for internal architecture invariants.
