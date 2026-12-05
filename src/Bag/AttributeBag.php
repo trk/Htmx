@@ -50,6 +50,7 @@ class AttributeBag extends ParameterBag
 	public function replace(array|ParameterBag $parameters = []): self
 	{
 		$this->parameters = [];
+		$this->jsonKeys = [];
 		return $this->add($parameters);
 	}
 
@@ -164,8 +165,9 @@ class AttributeBag extends ParameterBag
 		}
 
 		$lowerKey = strtolower($normalizedKey);
-		if (($asJson || $lowerKey === 'hx-config' || $lowerKey === 'data-hx-config') && (is_array($value) || is_object($value))) {
-			if ($lowerKey === 'hx-config' || $lowerKey === 'data-hx-config') {
+		$baseLowerKey = (string) strtok($lowerKey, ':');
+		if (($asJson || $baseLowerKey === 'hx-config' || $baseLowerKey === 'data-hx-config') && (is_array($value) || is_object($value))) {
+			if ($baseLowerKey === 'hx-config' || $baseLowerKey === 'data-hx-config') {
 				$value = self::sanitizeHxConfigArray((array) $value);
 			}
 			$encoded = json_encode(
@@ -175,9 +177,21 @@ class AttributeBag extends ParameterBag
 			$value = is_string($encoded) ? $encoded : '{}';
 			$this->jsonKeys[$normalizedKey] = true;
 		} else {
-			unset($this->jsonKeys[$normalizedKey]);
 			if (is_string($value)) {
 				$value = self::sanitizeHxAttributeValue($normalizedKey, $value);
+			}
+			$isJsonStringAttr = is_string($value)
+				&& (
+					$asJson
+					|| (
+						in_array($baseLowerKey, ['hx-config', 'data-hx-config', 'hx-vals', 'data-hx-vals', 'hx-headers', 'data-hx-headers'], true)
+						&& str_starts_with(trim($value), '{')
+					)
+				);
+			if ($isJsonStringAttr) {
+				$this->jsonKeys[$normalizedKey] = true;
+			} else {
+				unset($this->jsonKeys[$normalizedKey]);
 			}
 		}
 		parent::set($normalizedKey, $value);
@@ -243,7 +257,12 @@ class AttributeBag extends ParameterBag
 		}
 
 		if ($baseKey === 'vals' || $baseKey === 'headers') {
-			if (preg_match('/^[\x00-\x20\x7F]*(?:js|javascript):/i', $value) === 1) {
+			$decoded = self::decodeHtmlEntitiesRecursively($value);
+			$compact = preg_replace('/[\x00-\x20\x7F]+/', '', $decoded) ?? '';
+			if (
+				preg_match('/^[\x00-\x20\x7F]*(?:js|javascript):/i', $value) === 1
+				|| preg_match('/^(?:js|javascript):/i', $compact) === 1
+			) {
 				return '{}';
 			}
 		}
@@ -251,20 +270,53 @@ class AttributeBag extends ParameterBag
 		if ($baseKey === 'config') {
 			$trimmed = trim($value);
 			if ($trimmed !== '' && str_starts_with($trimmed, '{')) {
-				$decoded = json_decode($trimmed, true, 16);
+				$decoded = json_decode($trimmed, true, 64);
 				if (is_array($decoded)) {
 					$sanitized = self::sanitizeHxConfigArray($decoded);
-					$reencoded = json_encode($sanitized, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+					$reencoded = json_encode(
+						$sanitized,
+						JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE
+					);
 
 					return is_string($reencoded) ? $reencoded : '{}';
 				}
+				if (json_last_error() === JSON_ERROR_DEPTH || preg_match('/\\\\u[0-9a-f]{4}/i', $trimmed) === 1) {
+					return '{}';
+				}
 			}
-			$compact = preg_replace('/[\x00-\x20\x7F]+/', '', $value) ?? '';
+			$decodedConfig = self::decodeHtmlEntitiesRecursively($value);
+			$compact = preg_replace('/[\x00-\x20\x7F]+/', '', $decodedConfig) ?? '';
 			if (
 				preg_match('/(?:js|javascript|data|vbscript|blob|file):/i', $compact) === 1
-				|| preg_match('/credentials\s*:\s*[\'"]?include/i', $value) === 1
+				|| preg_match('/\\\\u[0-9a-f]{4}/i', $decodedConfig) === 1
+				|| preg_match('/[\'"]?credentials[\'"]?\s*:\s*[\'"<]*\s*include\b/i', $decodedConfig) === 1
 			) {
 				return '{}';
+			}
+			if (preg_match_all('/(?:^|[\s,{])[\'"]?action[\'"]?\s*:\s*(?:<([^>]*?)\/>|([\'"])(.*?)\2|([^\s,}\]]+))/i', $decodedConfig, $actionMatches, PREG_SET_ORDER) > 0) {
+				foreach ($actionMatches as $match) {
+					$rawCandidate = ($match[1] ?? '') !== ''
+						? $match[1]
+						: (($match[3] ?? '') !== '' ? $match[3] : ($match[4] ?? ''));
+					$candidate = trim((string) $rawCandidate);
+					if (
+						strlen($candidate) >= 2
+						&& (
+							($candidate[0] === '"' && str_ends_with($candidate, '"'))
+							|| ($candidate[0] === "'" && str_ends_with($candidate, "'"))
+						)
+					) {
+						$unquoted = json_decode($candidate, true);
+						$candidate = is_string($unquoted) ? trim($unquoted) : trim(substr($candidate, 1, -1));
+					}
+					if ($candidate === '') {
+						continue;
+					}
+					$sanitizedAction = self::sanitizeHxUrl($candidate);
+					if ($sanitizedAction === '/' && $candidate !== '/') {
+						return '{}';
+					}
+				}
 			}
 		}
 
@@ -306,7 +358,7 @@ class AttributeBag extends ParameterBag
 			return '/';
 		}
 
-		$decoded = html_entity_decode($trimmed, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		$decoded = self::decodeHtmlEntitiesRecursively($trimmed);
 		if (
 			$decoded === ''
 			|| str_contains($trimmed, '\\')
@@ -382,15 +434,36 @@ class AttributeBag extends ParameterBag
 	}
 
 	/**
+	 * Decode HTML character entities iteratively to fixpoint (up to 20 passes) so multi-layer
+	 * entity-encoded executable prefixes (`&amp;#106;s:`, `&amp;amp;amp;#106;s:`) cannot bypass sanitization.
+	 * Returns empty string if an adversarial payload still fails to converge after 20 passes.
+	 */
+	private static function decodeHtmlEntitiesRecursively(string $value): string
+	{
+		$current = $value;
+		for ($pass = 0; $pass < 20; $pass++) {
+			$next = html_entity_decode($current, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+			if ($next === $current) {
+				return $current;
+			}
+			$current = $next;
+		}
+
+		return html_entity_decode($current, ENT_QUOTES | ENT_HTML5, 'UTF-8') === $current ? $current : '';
+	}
+
+	/**
 	 * Neutralize HTMX v4 `js:` / `javascript:` AsyncFunction evaluation prefixes in confirmation prompts.
 	 */
 	public static function sanitizeConfirmText(string $message): string
 	{
-		while (preg_match('/^[\x00-\x20\x7F]*(?:js|javascript):/i', $message) === 1) {
-			$message = (string) preg_replace('/^[\x00-\x20\x7F]*(?:js|javascript):/i', '', $message);
+		$current = self::decodeHtmlEntitiesRecursively($message);
+		while (preg_match('/^[\x00-\x20\x7F]*(?:js|javascript):/i', $current) === 1) {
+			$current = (string) preg_replace('/^[\x00-\x20\x7F]*(?:js|javascript):/i', '', $current);
+			$current = self::decodeHtmlEntitiesRecursively($current);
 		}
 
-		return $message;
+		return $current;
 	}
 
 	/**

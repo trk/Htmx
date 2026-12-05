@@ -158,7 +158,12 @@ class Response extends WireData
 	public function sanitizeNavigationUrl(string $url): string
 	{
 		$clean = trim($this->safeHeaderValue($url));
-		if ($clean === '' || str_contains($clean, '\\') || str_starts_with($clean, '//')) {
+		if (
+			$clean === ''
+			|| str_contains($clean, '\\')
+			|| str_starts_with($clean, '//')
+			|| preg_match('/[\x00-\x1F\x7F]/', $clean) === 1
+		) {
 			return '/';
 		}
 

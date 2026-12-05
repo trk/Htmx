@@ -898,7 +898,7 @@ class Request extends Wire
 	 * form bodies (`PUT`, `PATCH`, `DELETE`), and verified CSRF headers into ProcessWire's
 	 * native `$input->post` (`WireInputData`).
 	 *
-	 * Read-only `QUERY` requests are intentionally kept isolated from `$input->post` so legacy templates
+	 * Read-only `QUERY` requests are intentionally kept isolated from `$input->post` so templates
 	 * checking `$input->post` cannot be triggered without CSRF or in `$config->demo` mode.
 	 */
 	public function syncJsonToPost(): void

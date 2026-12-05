@@ -139,15 +139,7 @@ abstract class Ui extends Wire
 	 */
 	public static function make(array|ParameterBag $parameters = [], array|AttributeBag $attributes = []): static
 	{
-		$instance = new static($parameters, $attributes);
-		$wire = $instance->wire();
-		if ($wire instanceof ProcessWire) {
-			$wire->wire($instance);
-		}
-		$htmx = $instance->wire()->htmx;
-		$instance->htmx = $htmx instanceof Htmx ? $htmx : null;
-
-		return $instance;
+		return new static($parameters, $attributes);
 	}
 
 	/**
@@ -1022,16 +1014,8 @@ abstract class Ui extends Wire
 
 	public function __(string $text, string $textdomain = 'site-htmx'): string
 	{
-		try {
-			$func = '\ProcessWire\__';
-			if (function_exists($func)) {
-				$translated = $func($text, $textdomain);
-				return is_string($translated) ? $translated : $text;
-			}
-		} catch (\Throwable) {
-			// fall through
-		}
-		return $text;
+		$translated = \ProcessWire\__($text, $textdomain);
+		return is_string($translated) ? $translated : $text;
 	}
 
 	/**
