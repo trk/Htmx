@@ -91,7 +91,7 @@ final class ConfinedViewRenderer
 
 		if (!is_file($file)) {
 			if ($emitMissingComment && !empty($config->debug)) {
-				return '<!-- HTMX Component Error: View file not found at ' . htmlspecialchars($file, ENT_QUOTES, 'UTF-8') . ' -->';
+				return '<!-- HTMX Component Error: View file not found at ' . $wire->wire()->sanitizer->entities($file) . ' -->';
 			}
 
 			return '';

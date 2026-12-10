@@ -248,7 +248,7 @@ final class SignedStateCodec
 		$jsonPayload = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
 		if ($jsonPayload === false) {
 			$config = self::fuel($wire, 'config');
-			if (is_object($config) && !empty($config->debug)) {
+			if (is_object($config) && !empty($config->debug) && empty($config->demo)) {
 				$log = self::fuel($wire, 'log');
 				if (is_object($log) && method_exists($log, 'error')) {
 					$log->error('HTMX state json_encode failed: ' . json_last_error_msg());

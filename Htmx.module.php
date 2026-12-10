@@ -189,30 +189,26 @@ class Htmx extends WireData implements Module, ConfigurableModule
 		try {
 			$config = $this->wire()->config;
 			$session = $this->wire()->session;
-			$csrf = $session ? $session->CSRF : null;
-			if ($config !== null && is_object($csrf) && method_exists($csrf, 'getTokenValue')) {
-				$salt = SignedStateCodec::resolveSalt($config);
-				$csrfVal = (string) $csrf->getTokenValue();
-				if ($csrfVal !== '') {
-					$this->assetConfigToken = SignedStateCodec::deriveAssetConfigToken($salt, $csrfVal);
-
-					return $this->assetConfigToken;
-				}
-			}
-
-			if ($session instanceof Session) {
-				$stored = $session->getFor('_htmx', 'assetConfigToken');
-				if (is_string($stored) && strlen($stored) === 32 && ctype_xdigit($stored)) {
-					$this->assetConfigToken = $stored;
-
-					return $this->assetConfigToken;
-				}
-				$generated = bin2hex(random_bytes(16));
-				$session->setFor('_htmx', 'assetConfigToken', $generated);
-				$this->assetConfigToken = $generated;
+			$csrf = $session->CSRF;
+			$salt = SignedStateCodec::resolveSalt($config);
+			$csrfVal = (string) $csrf->getTokenValue();
+			if ($csrfVal !== '') {
+				$this->assetConfigToken = SignedStateCodec::deriveAssetConfigToken($salt, $csrfVal);
 
 				return $this->assetConfigToken;
 			}
+
+			$stored = $session->getFor('_htmx', 'assetConfigToken');
+			if (is_string($stored) && strlen($stored) === 32 && ctype_xdigit($stored)) {
+				$this->assetConfigToken = $stored;
+
+				return $this->assetConfigToken;
+			}
+			$generated = bin2hex(random_bytes(16));
+			$session->setFor('_htmx', 'assetConfigToken', $generated);
+			$this->assetConfigToken = $generated;
+
+			return $this->assetConfigToken;
 		} catch (\Throwable) {
 			// Fall back to per-instance random bytes when ProcessWire crypto/session is unavailable
 		}
@@ -286,6 +282,9 @@ class Htmx extends WireData implements Module, ConfigurableModule
 		}
 
 		$this->wire()->addHookAfter('Modules::refresh', function (HookEvent $e): void {
+			if ((bool) $e->wire()->config->demo) {
+				return;
+			}
 			$cache = $e->wire()->cache;
 			if ($cache) {
 				$cache->delete('htmx.module-components');
@@ -352,16 +351,18 @@ class Htmx extends WireData implements Module, ConfigurableModule
 			if ($this->pendingUncacheablePage instanceof Page) {
 				$uncacheable = $this->pendingUncacheablePage;
 				$this->pendingUncacheablePage = null;
-				try {
-					$pageRender = $e->wire()->modules->get('PageRender');
-					if ($pageRender instanceof PageRender) {
-						$opts = is_array($arg0) ? $arg0 : (is_string($arg0) && $arg0 !== '' ? ['filename' => $arg0] : []);
-						$cf = $pageRender->getCacheFile($uncacheable, $opts);
-						if ($cf->exists()) {
-							$cf->remove();
+				if (!(bool) $e->wire()->config->demo) {
+					try {
+						$pageRender = $e->wire()->modules->get('PageRender');
+						if ($pageRender instanceof PageRender) {
+							$opts = is_array($arg0) ? $arg0 : (is_string($arg0) && $arg0 !== '' ? ['filename' => $arg0] : []);
+							$cf = $pageRender->getCacheFile($uncacheable, $opts);
+							if ($cf->exists()) {
+								$cf->remove();
+							}
 						}
+					} catch (\Throwable) {
 					}
-				} catch (\Throwable) {
 				}
 			}
 
@@ -406,7 +407,7 @@ class Htmx extends WireData implements Module, ConfigurableModule
 								$dom = new \DOMDocument('1.0', 'UTF-8');
 								if (@$dom->loadHTML('<?xml encoding="utf-8" ?>' . $html, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD)) {
 									$xpath = new \DOMXPath($dom);
-									$safeId = htmlspecialchars($targetId, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+									$safeId = $sanitizer->entities($targetId);
 									$nodes = $xpath->query("//*[@id=\"{$safeId}\"]");
 									$firstNode = ($nodes && $nodes->length > 0) ? $nodes->item(0) : null;
 									if ($firstNode instanceof \DOMNode) {
@@ -423,7 +424,7 @@ class Htmx extends WireData implements Module, ConfigurableModule
 						}
 					} catch (\Throwable $ex) {
 						$cfg = $e->wire()->config;
-						if ($cfg && $cfg->debug) {
+						if ($cfg && $cfg->debug && empty($cfg->demo)) {
 							$e->wire()->log->error('HTMX autoExtractTargets DOM parser failed: ' . $ex->getMessage());
 						}
 					}
@@ -442,7 +443,7 @@ class Htmx extends WireData implements Module, ConfigurableModule
 			if (!$this->inAdmin() && $this->loadFrontendAssets && $isFullRender) {
 				$scripts = '';
 				foreach ($this->getAssetUrls() as $url) {
-					$safeUrl = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
+					$safeUrl = $sanitizer->entities($url);
 					$scripts .= "\n<script src=\"{$safeUrl}\"></script>";
 				}
 				$csrfScript = $this->buildCsrfConfigScript();
@@ -498,6 +499,7 @@ class Htmx extends WireData implements Module, ConfigurableModule
 			'name' => $tokenName,
 			'value' => $tokenValue,
 			'configToken' => $this->getAssetConfigToken(),
+			'demo' => (bool) $this->wire()->config->demo,
 		], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE);
 
 		if (!is_string($csrfPayload)) {
@@ -558,7 +560,7 @@ class Htmx extends WireData implements Module, ConfigurableModule
 	public function handleEndpoint(HookEvent $e): string
 	{
 		$input = $this->wire()->input;
-		$log = $this->wire()->log;
+		$log = (bool) $this->wire()->config->demo ? null : $this->wire()->log;
 
 		if ($input === null) {
 			return $this->failEndpoint('no_input', 500, 'Internal Server Error');
@@ -823,7 +825,7 @@ class Htmx extends WireData implements Module, ConfigurableModule
 			$this->tracyDebug['errorCode'] = 'exception';
 			$this->tracyDebug['exceptionClass'] = get_class($ex);
 
-			if ($this->isTracySupportEnabled() && class_exists(\Tracy\Debugger::class)) {
+			if ($this->isTracySupportEnabled()) {
 				try {
 					\Tracy\Debugger::log($ex);
 				} catch (\Throwable) {
@@ -834,14 +836,15 @@ class Htmx extends WireData implements Module, ConfigurableModule
 			$this->sendTracyHeaders($ex);
 
 			$config = $this->wire()->config;
-			if ($this->isTracySupportEnabled() && $config && $config->debug) {
+			if ($this->isTracySupportEnabled() && $config->debug) {
 				throw $ex;
 			}
 			if (!headers_sent()) {
 				http_response_code(500);
 			}
-			if ($config && $config->debug) {
-				return '<!-- HTMX Endpoint Error: ' . htmlspecialchars($ex->getMessage(), ENT_QUOTES, 'UTF-8') . ' in ' . htmlspecialchars($ex->getFile(), ENT_QUOTES, 'UTF-8') . ':' . $ex->getLine() . ' -->';
+			if ($config->debug) {
+				$sanitizer = $this->wire()->sanitizer;
+				return '<!-- HTMX Endpoint Error: ' . $sanitizer->entities($ex->getMessage()) . ' in ' . $sanitizer->entities($ex->getFile()) . ':' . $ex->getLine() . ' -->';
 			}
 			return 'Internal Server Error';
 		}
@@ -890,9 +893,12 @@ class Htmx extends WireData implements Module, ConfigurableModule
 	{
 		try {
 			$bar = \Tracy\Debugger::getBar();
-			$bar->addPanel(new HtmxTracyPanel(function (): array {
-				return $this->getTracyPanelData();
-			}));
+			$bar->addPanel(new HtmxTracyPanel(
+				function (): array {
+					return $this->getTracyPanelData();
+				},
+				$this->wire()->sanitizer
+			));
 		} catch (\Throwable) {
 		}
 	}
@@ -1034,18 +1040,13 @@ class Htmx extends WireData implements Module, ConfigurableModule
 	 */
 	public function renderComponent(string $classOrAlias, array $props = [], mixed $view = null): string
 	{
-		$class = $this->components[$classOrAlias] ?? $classOrAlias;
-		if (!str_contains($class, '\\') && !class_exists($class)) {
-			$namespacedCandidate = 'Htmx\\Component\\' . $class;
-			if (class_exists($namespacedCandidate)) {
-				$class = $namespacedCandidate;
-			}
-		}
+		$class = $this->resolveShortComponentClass($this->components[$classOrAlias] ?? $classOrAlias);
 		$config = $this->wire()->config;
+		$sanitizer = $this->wire()->sanitizer;
 
 		if (!class_exists($class) || !is_subclass_of($class, Component::class)) {
-			if ($config && $config->debug) {
-				$safeClass = htmlspecialchars($class, ENT_QUOTES, 'UTF-8');
+			if ($config->debug) {
+				$safeClass = $sanitizer->entities($class);
 				return "<!-- HTMX Error: {$safeClass} is not a valid Totoglu\Htmx\Component. -->";
 			}
 			return '';
@@ -1078,12 +1079,14 @@ class Htmx extends WireData implements Module, ConfigurableModule
 		} catch (WireCSRFException | WirePermissionException $secEx) {
 			throw $secEx;
 		} catch (\Throwable $e) {
-			$this->wire()->log->error(
-				'HTMX Component Lifecycle Error (' . $class . '): ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine()
-			);
-			if ($config && $config->debug) {
-				$safeClass = htmlspecialchars($class, ENT_QUOTES, 'UTF-8');
-				return "<!-- HTMX Component Lifecycle Error ({$safeClass}): " . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8') . " -->";
+			if (!($config && !empty($config->demo))) {
+				$this->wire()->log->error(
+					'HTMX Component Lifecycle Error (' . $class . '): ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine()
+				);
+			}
+			if ($config->debug) {
+				$safeClass = $sanitizer->entities($class);
+				return "<!-- HTMX Component Lifecycle Error ({$safeClass}): " . $sanitizer->entities($e->getMessage()) . " -->";
 			}
 			return '';
 		}
@@ -1109,7 +1112,7 @@ class Htmx extends WireData implements Module, ConfigurableModule
 			$fileExists = file_exists($debugFile) || file_exists($minFile);
 
 			if (!$fileExists) {
-				if ($config->debug) {
+				if ($config->debug && empty($config->demo)) {
 					$this->wire()->log->warning(
 						"Htmx module: extension '{$normalized}' requested but file not found at {$extDir}{$normalized}.(min.).js. Skipping."
 					);
@@ -1318,7 +1321,7 @@ class Htmx extends WireData implements Module, ConfigurableModule
 			return '';
 		}
 
-		$tokenAttr = htmlspecialchars($this->getAssetConfigToken(), ENT_QUOTES, 'UTF-8');
+		$tokenAttr = $this->wire()->sanitizer->entities($this->getAssetConfigToken());
 
 		return "\n<script type=\"application/json\" data-pw-htmx-config data-pw-htmx-token=\"{$tokenAttr}\">{$json}</script>";
 	}
@@ -1347,7 +1350,7 @@ class Htmx extends WireData implements Module, ConfigurableModule
 			$debugFile = $extDir . $ext . '.js';
 			$minFile   = $extDir . $ext . '.min.js';
 			if (!file_exists($debugFile) && !file_exists($minFile)) {
-				if ($config->debug) {
+				if ($config->debug && empty($config->demo)) {
 					$this->wire()->log->warning(
 						"Htmx module: extension '{$ext}' file not found. Skipping from frontend asset URLs."
 					);
@@ -1431,7 +1434,7 @@ class Htmx extends WireData implements Module, ConfigurableModule
 
 		if (!is_array($paths)) {
 			$paths = $this->buildModuleComponentPaths();
-			if ($cache) {
+			if ($cache && !(bool) $this->wire()->config->demo) {
 				$cache->save(
 					'htmx.module-components',
 					(string) json_encode(['v' => 3, 'paths' => $paths], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
@@ -1542,12 +1545,7 @@ class Htmx extends WireData implements Module, ConfigurableModule
 			return $aliasLookup;
 		}
 
-		if (!str_contains($class, '\\') && !class_exists($class)) {
-			$namespacedCandidate = 'Htmx\\Component\\' . $class;
-			if (class_exists($namespacedCandidate)) {
-				$class = $namespacedCandidate;
-			}
-		}
+		$class = $this->resolveShortComponentClass($class);
 
 		$knownFullNames = array_flip(array_values($this->components));
 		$isAutoDiscovered = str_starts_with($class, 'Htmx\\Component\\')
@@ -1556,6 +1554,21 @@ class Htmx extends WireData implements Module, ConfigurableModule
 
 		if (!isset($knownFullNames[$class]) && !$isAutoDiscovered) {
 			return null;
+		}
+
+		return $class;
+	}
+
+	/**
+	 * Resolve a short component class name into the auto-discovered `Htmx\Component\*` namespace when applicable.
+	 */
+	private function resolveShortComponentClass(string $class): string
+	{
+		if (!str_contains($class, '\\') && !class_exists($class)) {
+			$namespacedCandidate = 'Htmx\\Component\\' . $class;
+			if (class_exists($namespacedCandidate)) {
+				return $namespacedCandidate;
+			}
 		}
 
 		return $class;
@@ -1838,27 +1851,23 @@ class Htmx extends WireData implements Module, ConfigurableModule
 		}
 		$cacheInstance->clear();
 
-		$config = $wire instanceof ProcessWire ? $wire->wire('config') : ($wire->config ?? null);
-		$files = $wire instanceof ProcessWire ? $wire->wire('files') : ($wire->files ?? null);
-		$cacheRoot = (is_object($config) && isset($config->paths->cache))
-			? rtrim(str_replace('\\', '/', (string) $config->paths->cache), '/')
-			: '';
-		if ($cacheRoot !== '' && is_object($files) && method_exists($files, 'rmdir')) {
-			foreach ([$cacheRoot . '/Htmx/', $cacheRoot . '/HtmxCache/'] as $dir) {
-				if (is_dir($dir) && !is_link(rtrim($dir, '/'))) {
-					$files->rmdir($dir, true);
+		if (isset($wire->config, $wire->files)) {
+			$cacheRoot = rtrim(str_replace('\\', '/', (string) $wire->config->paths->cache), '/');
+			if ($cacheRoot !== '') {
+				foreach ([$cacheRoot . '/Htmx/', $cacheRoot . '/HtmxCache/'] as $dir) {
+					if (is_dir($dir) && !is_link(rtrim($dir, '/'))) {
+						$wire->files->rmdir($dir, true, ['limitPath' => $cacheRoot . '/']);
+					}
 				}
 			}
 		}
 
-		$cache = $wire instanceof ProcessWire ? $wire->wire('cache') : ($wire->cache ?? null);
-		if (is_object($cache) && method_exists($cache, 'delete')) {
-			$cache->delete('htmx.module-components');
+		if (isset($wire->cache)) {
+			$wire->cache->delete('htmx.module-components');
 		}
-		$fuel = $wire instanceof ProcessWire ? $wire->wire('fuel') : ($wire->fuel ?? null);
-		if (is_object($fuel) && method_exists($fuel, 'remove')) {
-			$fuel->remove('htmx');
-			$fuel->remove('htmxCache');
+		if (isset($wire->fuel)) {
+			$wire->fuel->remove('htmx');
+			$wire->fuel->remove('htmxCache');
 		}
 	}
 }

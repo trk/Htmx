@@ -498,7 +498,7 @@ class AttributeBag extends ParameterBag
 			return '';
 		}
 
-		return ($leadingSpace ? ' ' : '') . sprintf('class="%s"', htmlspecialchars($classes, ENT_QUOTES, 'UTF-8', false));
+		return ($leadingSpace ? ' ' : '') . sprintf('class="%s"', wire()->sanitizer->entities1($classes));
 	}
 
 	/**
@@ -540,6 +540,7 @@ class AttributeBag extends ParameterBag
 	 */
 	private function formatAttributePairs(bool $excludeClass = false): array
 	{
+		$sanitizer = wire()->sanitizer;
 		$html = [];
 		foreach ($this->all() as $key => $value) {
 			$attrName = self::normalizeAttributeName((string) $key);
@@ -550,13 +551,16 @@ class AttributeBag extends ParameterBag
 				continue;
 			}
 			if ($value === true) {
-				$html[] = htmlspecialchars($attrName, ENT_QUOTES, 'UTF-8', false);
+				$html[] = $sanitizer->entities1($attrName);
 			} elseif ($value !== null && $value !== false) {
 				$doubleEncode = isset($this->jsonKeys[$attrName]);
+				$escapedValue = $doubleEncode
+					? $sanitizer->entities((string) $value)
+					: $sanitizer->entities1((string) $value);
 				$html[] = sprintf(
 					'%s="%s"',
-					htmlspecialchars($attrName, ENT_QUOTES, 'UTF-8', false),
-					htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8', $doubleEncode)
+					$sanitizer->entities1($attrName),
+					$escapedValue
 				);
 			}
 		}

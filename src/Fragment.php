@@ -121,11 +121,12 @@ class Fragment extends WireData
 			$pieces[] = $mainHtml;
 		}
 
+		$sanitizer = $this->wire()->sanitizer;
 		foreach ($this->partials as $p) {
-			$targetAttr = 'hx-target="' . htmlspecialchars($p['target'], ENT_QUOTES, 'UTF-8') . '"';
-			$swapAttr = 'hx-swap="' . htmlspecialchars($p['swap'], ENT_QUOTES, 'UTF-8') . '"';
+			$targetAttr = 'hx-target="' . $sanitizer->entities($p['target']) . '"';
+			$swapAttr = 'hx-swap="' . $sanitizer->entities($p['swap']) . '"';
 			$selectAttr = $p['select'] !== null
-				? ' hx-select="' . htmlspecialchars($p['select'], ENT_QUOTES, 'UTF-8') . '"'
+				? ' hx-select="' . $sanitizer->entities($p['select']) . '"'
 				: '';
 			$safeBody = (string) preg_replace('#</(hx-[a-z0-9\-]*)#i', '&lt;/$1', $p['html']);
 
@@ -167,7 +168,7 @@ class Fragment extends WireData
 	private function logDebugWarning(string $message): void
 	{
 		$config = $this->wire()->config;
-		if ($config !== null && $config->debug) {
+		if ($config !== null && $config->debug && empty($config->demo)) {
 			$log = $this->wire()->log;
 			if ($log !== null) {
 				$log->warning($message);

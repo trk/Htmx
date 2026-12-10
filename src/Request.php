@@ -140,8 +140,7 @@ class Request extends Wire
 	public function wireInput(): ?WireInput
 	{
 		try {
-			$input = $this->wire()->input;
-			return $input instanceof WireInput ? $input : null;
+			return $this->wire()->input;
 		} catch (\Throwable) {
 			return null;
 		}
@@ -1297,9 +1296,6 @@ class Request extends Wire
 		}
 
 		$pwSanitizer = $this->wire()->sanitizer;
-		if (!$pwSanitizer instanceof \ProcessWire\Sanitizer) {
-			return $fallback;
-		}
 
 		$allSanitizers = $pwSanitizer->getAll(true);
 		$current = $value;

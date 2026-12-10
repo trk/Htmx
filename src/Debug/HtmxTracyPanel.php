@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Totoglu\Htmx\Debug;
 
+use ProcessWire\Sanitizer;
+use function ProcessWire\wire;
+
 /**
  * Tracy bar panel for HTMX v4 request and HtmxCache compilation metrics.
  *
@@ -14,12 +17,15 @@ final class HtmxTracyPanel implements \Tracy\IBarPanel
 	/** @var \Closure():array<string,mixed> */
 	private readonly \Closure $provider;
 
+	private readonly Sanitizer $sanitizer;
+
 	/**
 	 * @param callable():array<string,mixed> $provider
 	 */
-	public function __construct(callable $provider)
+	public function __construct(callable $provider, ?Sanitizer $sanitizer = null)
 	{
 		$this->provider = $provider instanceof \Closure ? $provider : \Closure::fromCallable($provider);
+		$this->sanitizer = $sanitizer ?? wire()->sanitizer;
 	}
 
 	public function getTab(): string
@@ -61,8 +67,8 @@ final class HtmxTracyPanel implements \Tracy\IBarPanel
 			}
 			$rows .= sprintf(
 				'<tr><th style="text-align:left; padding:2px 8px; white-space:nowrap;">%s</th><td style="padding:2px 8px;">%s</td></tr>',
-				htmlspecialchars((string) $k, ENT_QUOTES, 'UTF-8'),
-				htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8')
+				$this->sanitizer->entities((string) $k),
+				$this->sanitizer->entities((string) $v)
 			);
 		}
 
@@ -86,8 +92,8 @@ final class HtmxTracyPanel implements \Tracy\IBarPanel
 			foreach ($cacheRows as $ck => $cv) {
 				$cacheTableRows .= sprintf(
 					'<tr><th style="text-align:left; padding:2px 8px; white-space:nowrap;">%s</th><td style="padding:2px 8px;">%s</td></tr>',
-					htmlspecialchars($ck, ENT_QUOTES, 'UTF-8'),
-					htmlspecialchars($cv, ENT_QUOTES, 'UTF-8')
+					$this->sanitizer->entities($ck),
+					$this->sanitizer->entities($cv)
 				);
 			}
 			$cacheHtml = '<h2 style="margin-top:12px;">HtmxCache ($htmxCache)</h2><table>' . $cacheTableRows . '</table>';

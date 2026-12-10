@@ -231,6 +231,10 @@ class HtmxConfig extends ModuleConfig
 			$f->addOption('prune', $this->_('Prune stale cache files'));
 			$f->addOption('clear', $this->_('Clear all compiled cache files'));
 			$f->attr('value', '');
+			if ($htmx->request->isDemoMode()) {
+				$f->attr('disabled', 'disabled');
+				$f->collapsed = Inputfield::collapsedNoLocked;
+			}
 			$cacheFs->add($f);
 		}
 

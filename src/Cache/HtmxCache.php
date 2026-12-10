@@ -420,7 +420,9 @@ class HtmxCache extends WireData
 		}
 
 		if ((time() - (int) $loaded['createdAt']) > $ttlSeconds) {
-			@unlink($filePath);
+			if (!(bool) $this->wire()->config->demo) {
+				$this->unlinkCacheFile($filePath);
+			}
 			$this->metrics['renderMisses']++;
 			return null;
 		}
@@ -494,6 +496,10 @@ class HtmxCache extends WireData
 	 */
 	public function clear(?string $classOrShortName = null): int
 	{
+		if ((bool) $this->wire()->config->demo) {
+			return 0;
+		}
+
 		$deleted = 0;
 
 		if ($classOrShortName !== null && $classOrShortName !== '') {
@@ -594,6 +600,10 @@ class HtmxCache extends WireData
 	 */
 	public function prune(int $maxAgeSeconds = 604800, ?int $maxPerClass = null): int
 	{
+		if ((bool) $this->wire()->config->demo) {
+			return 0;
+		}
+
 		$pruned = 0;
 		$limit = $maxPerClass !== null ? max(1, $maxPerClass) : $this->maxShapesPerClass;
 		$now = time();
@@ -633,7 +643,7 @@ class HtmxCache extends WireData
 
 				$leftover = glob($classDir . '*.php') ?: [];
 				if ($leftover === []) {
-					@rmdir($classDir);
+					$this->wire()->files->rmdir($classDir, false, ['limitPath' => $this->getBasePath()]);
 				}
 			}
 		}
@@ -755,14 +765,16 @@ class HtmxCache extends WireData
 		string $nsTag = ''
 	): void {
 		$config = $this->wire()->config;
-		$chmodDir = ($config && is_string($config->chmodDir) && $config->chmodDir !== '')
-			? (int) octdec($config->chmodDir)
-			: 0755;
-		$chmodFile = ($config && is_string($config->chmodFile) && $config->chmodFile !== '')
+		if ((bool) $config->demo) {
+			return;
+		}
+		$files = $this->wire()->files;
+		$basePath = $this->getBasePath();
+		$chmodFile = (is_string($config->chmodFile) && $config->chmodFile !== '')
 			? (int) octdec($config->chmodFile)
 			: 0644;
 
-		if (!is_dir($dir) && !@mkdir($dir, $chmodDir, true) && !is_dir($dir)) {
+		if (!is_dir($dir) && !$files->mkdir($dir, true) && !is_dir($dir)) {
 			return;
 		}
 		if (is_link(rtrim($dir, '/')) || is_link($filePath)) {
@@ -778,13 +790,13 @@ class HtmxCache extends WireData
 		@fflush($fp);
 		@fclose($fp);
 		if ($written === false || $written !== strlen($contents)) {
-			@unlink($tmpFile);
+			$files->unlink($tmpFile, $basePath);
 			return;
 		}
 
 		@chmod($tmpFile, $chmodFile);
 		if (!@rename($tmpFile, $filePath)) {
-			@unlink($tmpFile);
+			$files->unlink($tmpFile, $basePath);
 			return;
 		}
 
@@ -862,7 +874,9 @@ class HtmxCache extends WireData
 		try {
 			return include $filePath;
 		} catch (\Throwable) {
-			$this->unlinkCacheFile($filePath);
+			if (!(bool) $this->wire()->config->demo) {
+				$this->unlinkCacheFile($filePath);
+			}
 			return null;
 		}
 	}
@@ -875,7 +889,7 @@ class HtmxCache extends WireData
 		if (function_exists('opcache_invalidate')) {
 			@opcache_invalidate($filePath, true);
 		}
-		return @unlink($filePath);
+		return $this->wire()->files->unlink($filePath, $this->getBasePath());
 	}
 
 	private function deleteDirectoryFiles(string $dir, bool $removeSelf = false): int
@@ -903,7 +917,7 @@ class HtmxCache extends WireData
 		}
 
 		if ($removeSelf) {
-			@rmdir($dir);
+			$this->wire()->files->rmdir($dir, false, ['limitPath' => $this->getBasePath()]);
 		}
 
 		return $deleted;

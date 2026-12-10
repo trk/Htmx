@@ -1016,10 +1016,12 @@ abstract class Component extends WireData
 			$csrfHtml = $csrf->renderInput() . "\n";
 		}
 
+		$sanitizer = $this->wire()->sanitizer;
+
 		return $csrfHtml . sprintf(
 			'<input type="hidden" name="%s" value="%s">',
-			htmlspecialchars($this->stateKey, ENT_QUOTES, 'UTF-8'),
-			htmlspecialchars($payload, ENT_QUOTES, 'UTF-8')
+			$sanitizer->entities($this->stateKey),
+			$sanitizer->entities($payload)
 		);
 	}
 
@@ -1269,15 +1271,11 @@ abstract class Component extends WireData
 	protected function onDemoModeBlocked(string $action): void
 	{
 		$this->actionMutated = true;
-		if ($this->htmx && isset($this->htmx->request)) {
-			$this->htmx->request->purgeMutatingGlobals([$this->stateKey, 'hx__state']);
+		$htmx = $this->htmx ?? $this->wire()->htmx;
+		if ($htmx instanceof Htmx && isset($htmx->request)) {
+			$htmx->request->purgeMutatingGlobals([$this->stateKey, 'hx__state']);
 		} else {
-			$_POST = [];
-			$_FILES = [];
-			$input = $this->wire()->input;
-			if ($input && is_object($input->post) && method_exists($input->post, 'removeAll')) {
-				$input->post->removeAll();
-			}
+			$this->wire()->input->post->removeAll();
 		}
 		$title = $this->_('Demo Mode');
 		$message = $this->_('State-changing actions are disabled in demo mode.');
@@ -1356,7 +1354,7 @@ abstract class Component extends WireData
 					continue;
 				}
 
-				if ($config && $config->debug && $log) {
+				if ($config && $config->debug && empty($config->demo) && $log) {
 					$log->warning("Component State: Unrecognized Object Type (" . get_class($val) . ") for property '{$name}' cannot be dehydrated securely.");
 				}
 				continue;
@@ -1624,8 +1622,9 @@ abstract class Component extends WireData
 			if ($log) {
 				$log->error('HTMX Component Rendering Error (' . static::class . '): ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
 			}
-			if ($config && $config->debug) {
-				return "<!-- Component Rendering Error: " . htmlspecialchars($e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine(), ENT_QUOTES, 'UTF-8') . "\nStack Trace:\n" . htmlspecialchars($e->getTraceAsString(), ENT_QUOTES, 'UTF-8') . " -->";
+			if ($config->debug) {
+				$sanitizer = $this->wire()->sanitizer;
+				return "<!-- Component Rendering Error: " . $sanitizer->entities($e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine()) . "\nStack Trace:\n" . $sanitizer->entities($e->getTraceAsString()) . " -->";
 			}
 			return '';
 		}
@@ -1749,7 +1748,7 @@ abstract class Component extends WireData
 		string $stateToken = self::STATE_PAYLOAD_TOKEN,
 		string $idToken = self::INSTANCE_ID_TOKEN
 	): string {
-		$safeId = htmlspecialchars($this->id, ENT_QUOTES, 'UTF-8');
+		$safeId = $this->wire()->sanitizer->entities($this->id);
 		$html = $idToken !== '' ? str_replace($idToken, $safeId, $tokenizedHtml) : $tokenizedHtml;
 		if ($stateToken !== '' && str_contains($html, $stateToken)) {
 			$freshState = $this->buildFreshStatePayload($stateTtlHours);

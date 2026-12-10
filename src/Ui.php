@@ -669,7 +669,7 @@ abstract class Ui extends Wire
 
 	protected function esc(mixed $value): string
 	{
-		return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8', false);
+		return $this->wire()->sanitizer->entities1((string) $value);
 	}
 
 	public function setParam(string $key, mixed $value): self
@@ -1410,12 +1410,14 @@ abstract class Ui extends Wire
 		try {
 			return $this->renderToString();
 		} catch (\Throwable $e) {
-			$this->wire()->log->error(
-				'HTMX UI Rendering Error (' . static::class . '): ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine()
-			);
 			$config = $this->wire()->config;
-			if ($config !== null && !empty($config->debug)) {
-				return '<!-- HTMX UI Rendering Error: ' . htmlspecialchars($e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine(), ENT_QUOTES, 'UTF-8') . ' -->';
+			if (!($config !== null && !empty($config->demo))) {
+				$this->wire()->log->error(
+					'HTMX UI Rendering Error (' . static::class . '): ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine()
+				);
+			}
+			if (!empty($config->debug)) {
+				return '<!-- HTMX UI Rendering Error: ' . $this->wire()->sanitizer->entities($e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine()) . ' -->';
 			}
 			return '';
 		}
