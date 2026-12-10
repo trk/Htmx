@@ -31,9 +31,10 @@ final class YachtCardUi extends Ui
 		$variantClass = $shape['variant'] === 'featured' ? 'aegean-card--featured' : 'aegean-card';
 
 		return 'static function (array $s, array $attrs, string $children): string {'
-			. '$title = htmlspecialchars((string) ($s["title"] ?? ""), ENT_QUOTES, "UTF-8");'
-			. '$marina = htmlspecialchars((string) ($s["marina"] ?? ""), ENT_QUOTES, "UTF-8");'
-			. '$rate = htmlspecialchars((string) ($s["rate"] ?? ""), ENT_QUOTES, "UTF-8");'
+			. '$sanitizer = \ProcessWire\wire()->sanitizer;'
+			. '$title = $sanitizer->entities((string) ($s["title"] ?? ""));'
+			. '$marina = $sanitizer->entities((string) ($s["marina"] ?? ""));'
+			. '$rate = $sanitizer->entities((string) ($s["rate"] ?? ""));'
 			. 'return "<' . $tag . ' class=\"' . $variantClass . '\"><h3>{$title}</h3><p>{$marina} · {$rate}</p>{$children}</' . $tag . '>";'
 			. '};';
 	}
