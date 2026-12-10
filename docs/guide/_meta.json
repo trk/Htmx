@@ -1,7 +1,7 @@
 {
   "slug": "htmx",
   "title": "Htmx",
-  "version": "2.1.7",
+  "version": "2.1.9",
   "icon": "puzzle",
   "qualityGate": "v2",
   "sidebar": [
